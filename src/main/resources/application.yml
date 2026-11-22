@@ -34,9 +34,11 @@ spring:
     url: jdbc:postgresql://localhost:5432/learn_en_word
     username: postgres
     password: postgres
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.sql
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate
 #    show-sql: true
     properties:
       hibernate:

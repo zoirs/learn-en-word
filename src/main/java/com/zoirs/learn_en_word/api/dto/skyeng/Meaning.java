@@ -1,5 +1,6 @@
 package com.zoirs.learn_en_word.api.dto.skyeng;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -20,6 +21,10 @@ public class Meaning {
     private String partOfSpeechCode;
     private String prefix;
     private String text;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String contextWord;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String contextWordExample;
     @JsonProperty("soundUrl")
     private String soundUrl;
     private String transcription;

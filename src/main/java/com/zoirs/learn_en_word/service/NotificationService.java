@@ -7,10 +7,9 @@ import com.google.firebase.messaging.MessagingErrorCode;
 import com.google.firebase.messaging.Notification;
 import com.zoirs.learn_en_word.entity.SubscriptionPaymentType;
 import com.zoirs.learn_en_word.entity.User;
-import com.zoirs.learn_en_word.model.MeaningEntity;
-import com.zoirs.learn_en_word.model.TranslationEntity;
 import com.zoirs.learn_en_word.repository.MeaningRepository;
 import com.zoirs.learn_en_word.repository.UserRepository;
+import com.zoirs.learn_en_word.repository.VtMeaningRepository;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,6 +27,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -55,6 +55,8 @@ public class NotificationService {
     private UserRepository userRepository;
     @Autowired
     private MeaningRepository meaningRepository;
+    @Autowired
+    private VtMeaningRepository vtMeaningRepository;
 
     public void sendNotification(String token, String title, String body) throws Exception {
         Message message = Message.builder()
@@ -79,12 +81,13 @@ public class NotificationService {
         }
     }
 
+    @Transactional
     public boolean sendLearningWordsNotification(User user) throws Exception {
         if (CollectionUtils.isEmpty(user.getLearningWords())) {
             return false;
         }
 
-        List<MeaningEntity> meanings = selectNotificationMeanings(user);
+        List<PushNotificationWord> meanings = selectNotificationMeanings(user);
         Optional<NotificationContent> notificationContent = buildNotificationContent(meanings, true);
         if (notificationContent.isEmpty()) {
             return false;
@@ -156,13 +159,9 @@ public class NotificationService {
                 continue;
             }
 
-            List<MeaningEntity> meanings = selectNotificationMeanings(user);
-            if (meanings.isEmpty()) {
-                continue;
-            }
             try {
                 Optional<NotificationContent> notificationContent = buildNotificationContent(
-                        meanings,
+                        selectNotificationMeanings(user),
                         paidSubscription
                 );
                 if (notificationContent.isEmpty()) {
@@ -191,7 +190,7 @@ public class NotificationService {
     }
 
     Optional<NotificationContent> buildNotificationContent(
-            List<MeaningEntity> meanings,
+            List<PushNotificationWord> meanings,
             boolean paidSubscription
     ) {
         String title = paidSubscription
@@ -211,11 +210,38 @@ public class NotificationService {
         ));
     }
 
-    List<MeaningEntity> selectNotificationMeanings(User user) {
-        List<Integer> learningWordIds = new ArrayList<>(user.getLearningWords());
-        List<MeaningEntity> learningMeanings = meaningRepository.findByExternalIdIn(learningWordIds);
-        List<MeaningEntity> wordMeanings = learningMeanings.stream()
-                .filter(meaning -> SEARCHABLE_PART_OF_SPEECH_CODES.contains(meaning.getPartOfSpeechCode()))
+    @Transactional(readOnly = true)
+    List<PushNotificationWord> loadLearningWords(User user) {
+        if (CollectionUtils.isEmpty(user.getLearningWords())) {
+            return List.of();
+        }
+
+        String nativeLanguage = languageOrDefault(user.getLanguageNative(), "ru");
+        String learningLanguage = languageOrDefault(user.getLanguageLearning(), "en");
+        if ("ru".equals(nativeLanguage) && "en".equals(learningLanguage)) {
+            return meaningRepository.findByExternalIdIn(new ArrayList<>(user.getLearningWords())).stream()
+                    .map(meaning -> new PushNotificationWord(meaning.getText(), meaning.getPrefix(),
+                            meaning.getTranslationEntity() == null ? null : meaning.getTranslationEntity().getText(),
+                            meaning.getPartOfSpeechCode()))
+                    .toList();
+        }
+
+        return vtMeaningRepository.findAllById(user.getLearningWords()).stream()
+                .filter(meaning -> learningLanguage.equals(meaning.getLanguageLearning())
+                        && nativeLanguage.equals(meaning.getLanguageNative()))
+                .map(meaning -> new PushNotificationWord(meaning.getWord(), meaning.getPrefix(),
+                        meaning.getTranslation(), meaning.getPartOfSpeechCode()))
+                .toList();
+    }
+
+    private String languageOrDefault(String language, String defaultLanguage) {
+        return StringUtils.defaultIfBlank(language, defaultLanguage).trim().toLowerCase(Locale.ROOT);
+    }
+
+    List<PushNotificationWord> selectNotificationMeanings(User user) {
+        List<PushNotificationWord> wordMeanings = loadLearningWords(user).stream()
+                .filter(word -> StringUtils.isNoneBlank(word.text(), word.translation(), word.partOfSpeechCode()))
+                .filter(word -> SEARCHABLE_PART_OF_SPEECH_CODES.contains(word.partOfSpeechCode()))
                 .collect(Collectors.toCollection(ArrayList::new));
         Collections.shuffle(wordMeanings);
         return wordMeanings.stream()
@@ -224,12 +250,12 @@ public class NotificationService {
     }
 
     private List<String> selectWordTranslationsThatFit(
-            List<MeaningEntity> meanings,
+            List<PushNotificationWord> meanings,
             String title,
             boolean paidSubscription
     ) {
         List<String> selectedTranslations = new ArrayList<>();
-        for (MeaningEntity meaning : meanings) {
+        for (PushNotificationWord meaning : meanings) {
             if (selectedTranslations.size() >= NOTIFICATION_WORDS_COUNT) {
                 break;
             }
@@ -257,17 +283,12 @@ public class NotificationService {
         return value.getBytes(StandardCharsets.UTF_8).length;
     }
 
-    private String formatWordTranslation(MeaningEntity meaning) {
-        TranslationEntity translation = meaning.getTranslationEntity();
-        StringBuilder wordTranslation = new StringBuilder();
-        if (StringUtils.isNotEmpty(meaning.getPrefix())) {
-            wordTranslation.append(meaning.getPrefix())
-                    .append(" ")
-                    .append(meaning.getText());
-        } else {
-            wordTranslation.append(StringUtils.capitalize(meaning.getText()));
+    private String formatWordTranslation(PushNotificationWord word) {
+        String text = word.displayText();
+        if (StringUtils.isBlank(word.prefix())) {
+            text = StringUtils.capitalize(text);
         }
-        return wordTranslation.append(" - ").append(translation.getText()).toString();
+        return text + " - " + word.translation();
     }
 
     private boolean hasPaidSubscription(User user) {
@@ -342,5 +363,14 @@ public class NotificationService {
     }
 
     record NotificationContent(String title, String body) {
+    }
+
+    record PushNotificationWord(String text, String prefix, String translation, String partOfSpeechCode) {
+        String displayText() {
+            if (StringUtils.isBlank(text)) {
+                return "";
+            }
+            return StringUtils.isBlank(prefix) ? text : prefix + " " + text;
+        }
     }
 }

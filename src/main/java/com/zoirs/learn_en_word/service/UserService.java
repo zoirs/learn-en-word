@@ -111,33 +111,41 @@ public class UserService {
 
     }
 
+    @Transactional
     public void initUser(String id, String fireBaseToken, Integer timezoneOffset, int dailyNotifications) {
+        initUser(id, fireBaseToken, timezoneOffset, dailyNotifications, null, null, null);
+    }
+
+    @Transactional
+    public void initUser(String id, String fireBaseToken, Integer timezoneOffset, int dailyNotifications,
+                         String languageLearning, String languageNative, String languageLevel) {
         OffsetDateTime sessionStartedAt = OffsetDateTime.now(ZoneOffset.UTC);
-        Optional<User> userO = userRepository.findById(id);
-        if (userO.isPresent()) {
-            User user = userO.get();
-            log.info("User {} session initialized", id);
-            if (StringUtils.isNotEmpty(fireBaseToken) && !fireBaseToken.equals(user.getFirebaseToken())) {
-                user.setFirebaseToken(fireBaseToken);
-            }
-            if (timezoneOffset != null && !timezoneOffset.equals(user.getTimezoneOffset())) {
-                user.setTimezoneOffset(timezoneOffset);
-            }
-            if (!Integer.valueOf(dailyNotifications).equals(user.getDailyNotifications())) {
-                user.setDailyNotifications(dailyNotifications);
-            }
-            user.setLastSessionAt(sessionStartedAt);
-            userRepository.save(user);
-        } else {
+        User user = userRepository.findById(id).orElseGet(() -> {
             User newUser = new User();
             newUser.setId(id);
             newUser.setUsername(id);
             newUser.setFirebaseToken(fireBaseToken);
-            newUser.setTimezoneOffset(timezoneOffset);
-            newUser.setDailyNotifications(dailyNotifications);
-            newUser.setLastSessionAt(sessionStartedAt);
-            userRepository.save(newUser);
+            return newUser;
+        });
+        if (StringUtils.isNotEmpty(fireBaseToken)) {
+            user.setFirebaseToken(fireBaseToken);
         }
+        if (timezoneOffset != null) {
+            user.setTimezoneOffset(timezoneOffset);
+        }
+        if (StringUtils.isNotBlank(languageLearning)) {
+            user.setLanguageLearning(languageLearning);
+        }
+        if (StringUtils.isNotBlank(languageNative)) {
+            user.setLanguageNative(languageNative);
+        }
+        if (StringUtils.isNotBlank(languageLevel)) {
+            user.setLanguageLevel(languageLevel);
+        }
+        user.setDailyNotifications(dailyNotifications);
+        user.setLastSessionAt(sessionStartedAt);
+        userRepository.save(user);
+        log.info("User {} session initialized", id);
     }
 
     public void updateUserWords(String userId, Set<Integer> knownWords, Set<Integer> learningWords, Set<Integer> newWords) {

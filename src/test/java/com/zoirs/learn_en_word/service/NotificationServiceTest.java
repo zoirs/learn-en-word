@@ -4,10 +4,12 @@ import com.google.firebase.messaging.FirebaseMessagingException;
 import com.google.firebase.messaging.MessagingErrorCode;
 import com.zoirs.learn_en_word.entity.SubscriptionPaymentType;
 import com.zoirs.learn_en_word.entity.User;
+import com.zoirs.learn_en_word.entity.VtMeaning;
 import com.zoirs.learn_en_word.model.MeaningEntity;
 import com.zoirs.learn_en_word.model.TranslationEntity;
 import com.zoirs.learn_en_word.repository.MeaningRepository;
 import com.zoirs.learn_en_word.repository.UserRepository;
+import com.zoirs.learn_en_word.repository.VtMeaningRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -47,6 +49,28 @@ class NotificationServiceTest {
     private UserRepository userRepository;
     @Mock
     private MeaningRepository meaningRepository;
+    @Mock
+    private VtMeaningRepository vtMeaningRepository;
+
+    @Test
+    void sendsOnlyCardsMatchingTheUsersLanguagePair() throws Exception {
+        User user = createNotificationUser("user-1", SubscriptionPaymentType.REVENUE_CAT);
+        user.setLanguageNative(" EN ");
+        user.setLanguageLearning("DE");
+        VtMeaning germanCard = vtCard("Haus", "house", "de", "en");
+        VtMeaning reverseCard = vtCard("house", "Haus", "en", "de");
+        VtMeaning otherTranslation = vtCard("Haus", "дом", "de", "ru");
+        when(vtMeaningRepository.findAllById(user.getLearningWords()))
+                .thenReturn(List.of(germanCard, reverseCard, otherTranslation));
+        doNothing().when(notificationService).sendNotification(any(User.class), anyString(), anyString());
+
+        assertTrue(notificationService.sendLearningWordsNotification(user));
+
+        verify(notificationService).sendNotification(user, "Время повторить слова", "Haus - house");
+        verifyNoInteractions(meaningRepository);
+        RetentionNotificationService retention = new RetentionNotificationService(notificationService, userRepository);
+        assertEquals(List.of("Haus"), retention.getRandomLearningWords(user));
+    }
 
     @Test
     void handleFirebaseMessagingExceptionClearsUnregisteredToken() {
@@ -77,9 +101,9 @@ class NotificationServiceTest {
     void buildPaidNotificationContentIncludesThreeWords() {
         NotificationService.NotificationContent notification = notificationService
                 .buildNotificationContent(List.of(
-                        createMeaning("apple", "яблоко"),
-                        createMeaning("table", "стол"),
-                        createMeaning("window", "окно")
+                        pushNotificationWord("apple", "яблоко"),
+                        pushNotificationWord("table", "стол"),
+                        pushNotificationWord("window", "окно")
                 ), true)
                 .orElseThrow();
 
@@ -116,6 +140,7 @@ class NotificationServiceTest {
         assertTrue(bodyCaptor.getValue().contains("Apple - яблоко"));
         assertTrue(bodyCaptor.getValue().contains("Table - стол"));
         assertTrue(bodyCaptor.getValue().contains("Window - окно"));
+        verifyNoInteractions(vtMeaningRepository);
     }
 
     @Test
@@ -133,9 +158,9 @@ class NotificationServiceTest {
     void buildSubscriptionOfferNotificationContentIncludesThreeWordsAndPrompt() {
         NotificationService.NotificationContent notification = notificationService
                 .buildNotificationContent(List.of(
-                        createMeaning("apple", "яблоко"),
-                        createMeaning("table", "стол"),
-                        createMeaning("window", "окно")
+                        pushNotificationWord("apple", "яблоко"),
+                        pushNotificationWord("table", "стол"),
+                        pushNotificationWord("window", "окно")
                 ), false)
                 .orElseThrow();
 
@@ -160,12 +185,12 @@ class NotificationServiceTest {
                 createMeaning("learn", "учить", "v")
         ));
 
-        List<MeaningEntity> meanings = notificationService.selectNotificationMeanings(user);
+        List<NotificationService.PushNotificationWord> meanings = notificationService.selectNotificationMeanings(user);
 
         assertEquals(3, meanings.size());
-        assertTrue(meanings.stream().noneMatch(meaning -> "ph".equals(meaning.getPartOfSpeechCode())));
+        assertTrue(meanings.stream().noneMatch(meaning -> "ph".equals(meaning.partOfSpeechCode())));
         assertTrue(meanings.stream().allMatch(
-                meaning -> Set.of("j", "n", "r", "v").contains(meaning.getPartOfSpeechCode())
+                meaning -> Set.of("j", "n", "r", "v").contains(meaning.partOfSpeechCode())
         ));
     }
 
@@ -173,9 +198,9 @@ class NotificationServiceTest {
     void buildNotificationContentOmitsAWordThatDoesNotFit() {
         NotificationService.NotificationContent notification = notificationService
                 .buildNotificationContent(List.of(
-                        createMeaning("apple", "яблоко"),
-                        createMeaning("table", "стол"),
-                        createMeaning("oversized", "я".repeat(4_000))
+                        pushNotificationWord("apple", "яблоко"),
+                        pushNotificationWord("table", "стол"),
+                        pushNotificationWord("oversized", "я".repeat(4_000))
                 ), true)
                 .orElseThrow();
 
@@ -293,6 +318,20 @@ class NotificationServiceTest {
         user.setDailyNotifications(12);
         user.setTimezoneOffset(15 - OffsetDateTime.now(ZoneOffset.UTC).getHour());
         return user;
+    }
+
+    private NotificationService.PushNotificationWord pushNotificationWord(String word, String translation) {
+        return new NotificationService.PushNotificationWord(word, null, translation, "n");
+    }
+
+    private VtMeaning vtCard(String word, String translation, String languageLearning, String languageNative) {
+        VtMeaning card = new VtMeaning();
+        card.setWord(word);
+        card.setTranslation(translation);
+        card.setLanguageLearning(languageLearning);
+        card.setLanguageNative(languageNative);
+        card.setPartOfSpeechCode("n");
+        return card;
     }
 
     private MeaningEntity createMeaning(String word, String translationText) {

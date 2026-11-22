@@ -26,7 +26,8 @@ public class InitController {
     public ResponseEntity<Boolean> createToken(@RequestBody InitSessionReq req) {
         log.info("Init user {}", req);
         int count = MoreObjects.firstNonNull(req.dailyNotifications(), 5);
-        userService.initUser(req.userId(), req.fireBaseToken(), req.timezoneOffset(), count);
+        userService.initUser(req.userId(), req.fireBaseToken(), req.timezoneOffset(), count,
+                req.languageLearning(), req.languageNative(), req.languageLevel());
         return ResponseEntity.ok(true);
     }
 

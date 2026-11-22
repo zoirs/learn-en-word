@@ -5,6 +5,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.Type;
 import org.hibernate.type.SqlTypes;
@@ -16,6 +17,7 @@ import java.util.List;
 import java.util.Set;
 
 @Entity
+@DynamicUpdate
 @Table(name = "users")
 @Data
 @NoArgsConstructor
@@ -34,6 +36,15 @@ public class User {
 
     private Integer timezoneOffset;
     private Integer dailyNotifications;
+
+    @Column(name = "language_learning")
+    private String languageLearning;
+
+    @Column(name = "language_native")
+    private String languageNative;
+
+    @Column(name = "language_level")
+    private String languageLevel;
 
     @Column(name = "created_at", updatable = false)
     private OffsetDateTime createdAt = OffsetDateTime.now(ZoneOffset.UTC);

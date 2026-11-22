@@ -20,7 +20,7 @@ import static org.mockito.Mockito.when;
 class RetentionNotificationServiceTest {
 
     private final RetentionNotificationService retentionNotificationService =
-            new RetentionNotificationService(null, null, null);
+            new RetentionNotificationService(null, null);
 
     @Test
     void buildNotificationOptionsWithoutLearningWordsReturnsStaticOptions() {
@@ -29,7 +29,7 @@ class RetentionNotificationServiceTest {
 
         assertEquals(List.of(
                 new RetentionNotificationService.NotificationContent(
-                        "Английский за 2 минуты",
+                        "Две минуты на повторение",
                         "Повторите 5 слов — этого достаточно на сегодня"
                 ),
                 new RetentionNotificationService.NotificationContent(
@@ -205,8 +205,7 @@ class RetentionNotificationServiceTest {
         UserRepository userRepository = mock(UserRepository.class);
         RetentionNotificationService service = new RetentionNotificationService(
                 null,
-                userRepository,
-                null
+                userRepository
         );
         OffsetDateTime activeSince = OffsetDateTime.parse("2026-07-16T12:00:00Z");
 

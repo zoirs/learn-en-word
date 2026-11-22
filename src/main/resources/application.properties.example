@@ -1,5 +1,14 @@
 spring.application.name=learn-en-word
 
+# Google OAuth Configuration
+spring.security.oauth2.client.registration.google.client-id=
+spring.security.oauth2.client.registration.google.client-secret=
+vt.google.origin=https://vocab-trainer.app
+
+# Resend API Configuration
+resend.api.key=${RESEND_API_KEY:}
+vt.email.code-secret=${VT_EMAIL_CODE_SECRET:}
+
 # OpenAI API Configuration
 openai.api.key=
 openai.api.url=https://api.openai.com/v1/chat/completions

@@ -8,7 +8,6 @@ import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabas
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.jdbc.Sql;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -17,29 +16,10 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-@DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=none")
+@DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ActiveProfiles("test")
 @ContextConfiguration(classes = LearnEnWordApplication.class)
-@Sql(statements = {
-        """
-        CREATE TABLE IF NOT EXISTS users (
-            id VARCHAR(255) PRIMARY KEY,
-            username VARCHAR(255) NOT NULL UNIQUE,
-            email VARCHAR(255) UNIQUE,
-            firebase_token VARCHAR(255),
-            timezone_offset INTEGER,
-            daily_notifications INTEGER,
-            created_at TIMESTAMP WITH TIME ZONE,
-            last_session_at TIMESTAMP WITH TIME ZONE,
-            last_subscription_offer_notification_at TIMESTAMP WITH TIME ZONE,
-            known_words INTEGER ARRAY,
-            learning_words INTEGER ARRAY,
-            new_words INTEGER ARRAY,
-            payment_type INTEGER
-        );
-        """
-})
 class UserRepositoryTest {
 
     @Autowired

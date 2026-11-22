@@ -1,8 +1,6 @@
 package com.zoirs.learn_en_word.service;
 
 import com.zoirs.learn_en_word.entity.User;
-import com.zoirs.learn_en_word.model.MeaningEntity;
-import com.zoirs.learn_en_word.repository.MeaningRepository;
 import com.zoirs.learn_en_word.repository.UserRepository;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -31,7 +29,7 @@ public class RetentionNotificationService {
     private static final long SEND_DELAY_MILLIS = 5_000;
     private static final List<NotificationContent> STATIC_NOTIFICATIONS = List.of(
             new NotificationContent(
-                    "Английский за 2 минуты",
+                    "Две минуты на повторение слов",
                     "Повторите 5 слов — этого достаточно на сегодня"
             ),
             new NotificationContent(
@@ -46,18 +44,15 @@ public class RetentionNotificationService {
 
     private final NotificationService notificationService;
     private final UserRepository userRepository;
-    private final MeaningRepository meaningRepository;
     private final Map<String, LocalDate> lastNotificationDates = new ConcurrentHashMap<>();
     private final Random random = new Random();
 
     public RetentionNotificationService(
             NotificationService notificationService,
-            UserRepository userRepository,
-            MeaningRepository meaningRepository
+            UserRepository userRepository
     ) {
         this.notificationService = notificationService;
         this.userRepository = userRepository;
-        this.meaningRepository = meaningRepository;
     }
 
     @Scheduled(cron = "0 10 * * * *")
@@ -170,28 +165,14 @@ public class RetentionNotificationService {
             return List.of();
         }
 
-        List<Integer> learningWordIds = new ArrayList<>(user.getLearningWords());
-        Collections.shuffle(learningWordIds, random);
-        List<Integer> selectedIds = learningWordIds.stream()
-                .limit(MAX_DYNAMIC_NOTIFICATION_WORDS_COUNT)
-                .toList();
-
-        return meaningRepository.findByExternalIdIn(selectedIds).stream()
-                .map(this::formatLearningWord)
+        List<NotificationService.PushNotificationWord> words = new ArrayList<>(notificationService.loadLearningWords(user));
+        Collections.shuffle(words, random);
+        return words.stream()
+                .map(NotificationService.PushNotificationWord::displayText)
                 .filter(StringUtils::isNotBlank)
                 .distinct()
                 .limit(MAX_DYNAMIC_NOTIFICATION_WORDS_COUNT)
                 .toList();
-    }
-
-    private String formatLearningWord(MeaningEntity meaning) {
-        if (StringUtils.isBlank(meaning.getText())) {
-            return "";
-        }
-        if (StringUtils.isNotBlank(meaning.getPrefix())) {
-            return meaning.getPrefix() + " " + meaning.getText();
-        }
-        return meaning.getText();
     }
 
     NotificationContent selectRandomNotification(List<String> learningWords) {

@@ -1,5 +1,7 @@
 package com.zoirs.learn_en_word.dto.chatgpt;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -12,7 +14,11 @@ public class ChatGPTRequest {
     private String model = "gpt-5.4-mini";
 
     private List<Message> messages;
-    private double temperature = 0.7;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Double temperature = 0.7;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonProperty("reasoning_effort")
+    private String reasoningEffort;
     private Object response_format;
 
     public ChatGPTRequest(List<Message> messages, double temperature, Object response_format) {
