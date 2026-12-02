@@ -93,8 +93,11 @@ public class WordCardService {
             transcription: the IPA pronunciation of the lemma in languageLearning.
             difficultyLevel: the CEFR difficulty of this meaning as an integer:
             0 = A1, 1 = A2, 2 = B1, 3 = B2, 4 = C1, 5 = C2.
-            prefix: a separate dictionary marker or article that precedes the lemma in languageLearning.
-            Return an empty string if the dictionary form in languageLearning has no separate preceding marker.
+            prefix: the standalone grammatical word conventionally displayed before the lemma, with a
+            space between them, in vocabulary cards in languageLearning. Use a conventional infinitive
+            marker for verbs or article for nouns, even if a dictionary lists the bare lemma as its
+            headword. Keep every bound morpheme in the lemma. Return an empty string when the lemma in
+            languageLearning has no conventionally displayed standalone preceding marker.
             mnemonics: a short memory aid in languageNative for this meaning.
             definition: an object with text, a concise definition in languageLearning.
             examples: one or more objects with text, natural example sentences in languageLearning

@@ -6,6 +6,7 @@ import com.zoirs.learn_en_word.config.ChatGPTConfig;
 import com.zoirs.learn_en_word.dto.wordcard.ResolveWordCardRequest;
 import com.zoirs.learn_en_word.entity.VtMeaning;
 import com.zoirs.learn_en_word.repository.VtMeaningRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,12 +26,17 @@ class WordCardLiveTest {
     @Autowired
     private ChatGPTClient chatGPTClient;
 
-    @Test
-    void leavesPrefixEmptyWhenTheMarkerBelongsToTheTranslation() {
+    private WordCardService service;
+
+    @BeforeEach
+    void setUp() {
         VtMeaningRepository repository = mock(VtMeaningRepository.class);
         when(repository.save(any(VtMeaning.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        WordCardService service = new WordCardService(chatGPTClient, null, new ObjectMapper(), repository, null);
+        service = new WordCardService(chatGPTClient, null, new ObjectMapper(), repository, null);
+    }
 
+    @Test
+    void leavesPrefixEmptyWhenTheMarkerBelongsToTheTranslation() {
         var card = service.resolveCard(new ResolveWordCardRequest(
                 "выключал",
                 "was turning off",
@@ -40,5 +46,18 @@ class WordCardLiveTest {
         ));
 
         assertEquals("", card.getPrefix());
+    }
+
+    @Test
+    void returnsPrefixWhenTheMarkerBelongsToTheLemma() {
+        var card = service.resolveCard(new ResolveWordCardRequest(
+                "running",
+                "бежит",
+                "She is running in the park.",
+                "en",
+                "ru"
+        ));
+
+        assertEquals("to", card.getPrefix());
     }
 }

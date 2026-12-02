@@ -1009,3 +1009,9 @@ UPDATE users
 SET language_native = COALESCE(language_native, 'ru'),
     language_learning = COALESCE(language_learning, 'en')
 WHERE language_native IS NULL OR language_learning IS NULL;
+
+--changeset learn-en-word:clear-english-prefix-from-non-english-cards
+UPDATE vt_meanings
+SET prefix = ''
+WHERE LOWER(TRIM(source_language)) <> 'en'
+  AND LOWER(TRIM(prefix)) = 'to';
