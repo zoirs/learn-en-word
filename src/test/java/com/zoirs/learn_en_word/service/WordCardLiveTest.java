@@ -9,6 +9,8 @@ import com.zoirs.learn_en_word.repository.VtMeaningRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
@@ -59,5 +61,23 @@ class WordCardLiveTest {
         ));
 
         assertEquals("to", card.getPrefix());
+    }
+
+    @ParameterizedTest(name = "{0}: prefix for {1}")
+    @CsvSource(textBlock = """
+            de, Hund, Der Hund schläft., the dog, der
+            es, perro, El perro duerme., the dog, el
+            fr, chien, Le chien dort., the dog, le
+            ja, 犬, 犬が寝ている。, the dog, ''
+            ko, 개, 개가 자고 있다., the dog, ''
+            """)
+    void followsTheLearningLanguageConventionForNouns(
+            String languageLearning, String word, String context, String translation, String prefix
+    ) {
+        var card = service.resolveCard(new ResolveWordCardRequest(
+                word, translation, context, languageLearning, "en"
+        ));
+
+        assertEquals(prefix, card.getPrefix());
     }
 }

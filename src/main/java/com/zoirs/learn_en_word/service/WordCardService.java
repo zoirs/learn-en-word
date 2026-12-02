@@ -93,11 +93,12 @@ public class WordCardService {
             transcription: the IPA pronunciation of the lemma in languageLearning.
             difficultyLevel: the CEFR difficulty of this meaning as an integer:
             0 = A1, 1 = A2, 2 = B1, 3 = B2, 4 = C1, 5 = C2.
-            prefix: the standalone grammatical word conventionally displayed before the lemma, with a
-            space between them, in vocabulary cards in languageLearning. Use a conventional infinitive
-            marker for verbs or article for nouns, even if a dictionary lists the bare lemma as its
-            headword. Keep every bound morpheme in the lemma. Return an empty string when the lemma in
-            languageLearning has no conventionally displayed standalone preceding marker.
+            prefix: determine this from the lemma and the grammar of languageLearning alone, independently
+            of the translation. A prefix is a standalone grammatical word conventionally displayed before
+            the lemma in vocabulary cards in languageLearning, such as an infinitive marker for verbs or
+            an article for nouns, even if a dictionary lists the bare lemma as its headword.
+            Return the marker alone without surrounding whitespace. Keep bound morphemes in the lemma.
+            If no standalone marker applies in languageLearning, return the empty string.
             mnemonics: a short memory aid in languageNative for this meaning.
             definition: an object with text, a concise definition in languageLearning.
             examples: one or more objects with text, natural example sentences in languageLearning
