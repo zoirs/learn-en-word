@@ -15,6 +15,7 @@ import com.zoirs.learn_en_word.service.WordCardService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.data.domain.PageRequest;
@@ -170,6 +171,37 @@ class WordCardControllerTest {
         assertFalse(schema.path("schema").path("additionalProperties").asBoolean());
         verifyNoMoreInteractions(repository);
         verifyNoInteractions(deepLClient, shortRepository);
+    }
+
+    @ParameterizedTest
+    @CsvSource(textBlock = """
+            en, English learning-language rules:
+            ' DE ', German learning-language rules:
+            es, Spanish learning-language rules:
+            fr, French learning-language rules:
+            ja, Japanese learning-language rules:
+            ko, Korean learning-language rules:
+            ru, Russian learning-language rules:
+            it, Use a conventional standalone dictionary marker from languageLearning when one applies.
+            """)
+    void selectsTheInstructionForTheLearningLanguage(String languageLearning, String expectedInstruction)
+            throws Exception {
+        when(client.generateResponse(any())).thenReturn(completion(CARD, "stop"));
+        var requestBody = (com.fasterxml.jackson.databind.node.ObjectNode) mapper.readTree(INPUT);
+        requestBody.put("languageLearning", languageLearning);
+        if ("ru".equals(languageLearning)) {
+            requestBody.put("languageNative", "en");
+        }
+
+        mvc.perform(post("/api/vt/word-cards").contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody.toString()))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<ChatGPTRequest> captor = ArgumentCaptor.forClass(ChatGPTRequest.class);
+        verify(client).generateResponse(captor.capture());
+        JsonNode systemMessage = mapper.valueToTree(captor.getValue()).path("messages").get(0);
+        assertEquals("system", systemMessage.path("role").asText());
+        assertTrue(systemMessage.path("content").asText().contains(expectedInstruction));
     }
 
     @Test

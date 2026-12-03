@@ -31,6 +31,7 @@ import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.StreamSupport;
 
@@ -93,12 +94,10 @@ public class WordCardService {
             transcription: the IPA pronunciation of the lemma in languageLearning.
             difficultyLevel: the CEFR difficulty of this meaning as an integer:
             0 = A1, 1 = A2, 2 = B1, 3 = B2, 4 = C1, 5 = C2.
-            prefix: determine this from the lemma and the grammar of languageLearning alone, independently
-            of the translation. A prefix is a standalone grammatical word conventionally displayed before
-            the lemma in vocabulary cards in languageLearning, such as an infinitive marker for verbs or
-            an article for nouns, even if a dictionary lists the bare lemma as its headword.
-            Return the marker alone without surrounding whitespace. Keep bound morphemes in the lemma.
-            If no standalone marker applies in languageLearning, return the empty string.
+            prefix: a standalone grammatical word displayed before the lemma in languageLearning.
+            Follow the rules for the learning language. Return only the marker, with no surrounding
+            whitespace, or an empty string. Keep bound morphemes in the lemma and translation markers
+            in the translation fields.
             mnemonics: a short memory aid in languageNative for this meaning.
             definition: an object with text, a concise definition in languageLearning.
             examples: one or more objects with text, natural example sentences in languageLearning
@@ -107,6 +106,52 @@ public class WordCardService {
             and translation (an object with text and note in languageNative); use [] if none apply.
             Do not invent media URLs, dictionary IDs or frequency statistics.
             Return only JSON matching the supplied schema. Strings must be nonempty except prefix and note.
+            """;
+    private static final Map<String, String> LEARNING_LANGUAGE_PROMPTS = Map.of(
+            "en", """
+                    English learning-language rules:
+                    Use the bare base form for verb lemmas. Set prefix to "to" for verbs that take
+                    a marked infinitive. For singular count nouns, use "a" or "an" according to the
+                    initial sound of the lemma. Use an empty prefix in other cases.
+                    """,
+            "de", """
+                    German learning-language rules:
+                    Capitalize noun lemmas and omit the article from the lemma itself. For common nouns,
+                    set prefix to the nominative definite article: "der", "die", or "das". Choose it
+                    by the lemma's gender and number. Keep separable verb particles in the infinitive
+                    lemma. Use an empty prefix outside the common-noun rule.
+                    """,
+            "es", """
+                    Spanish learning-language rules:
+                    Preserve accents in lemmas and use the infinitive for verbs. For common nouns, set
+                    prefix to the definite article used with the lemma: "el", "la", "los", or "las".
+                    Keep the article separate from the lemma. Use an empty prefix outside the common-noun rule.
+                    """,
+            "fr", """
+                    French learning-language rules:
+                    Preserve accents in lemmas and use the infinitive for verbs. For common nouns, set
+                    prefix to the definite article "le", "la", or "les" according to gender and number.
+                    For a singular noun whose definite article is elided, use "un" or "une" so that
+                    the article can be displayed with a space. Use an empty prefix outside the common-noun rule.
+                    """,
+            "ja", """
+                    Japanese learning-language rules:
+                    Use the Japanese dictionary form for verb and adjective lemmas. Set prefix to the
+                    empty string for every card. Put any article required by the translation in its translation field.
+                    """,
+            "ko", """
+                    Korean learning-language rules:
+                    Use the Korean dictionary form for verb and adjective lemmas and omit contextual
+                    case and topic particles from noun lemmas. Set prefix to the empty string for every card.
+                    """,
+            "ru", """
+                    Russian learning-language rules:
+                    Preserve the contextual verb's aspect in its infinitive lemma. Keep attached word
+                    prefixes in the lemma. Set prefix to the empty string for every card.
+                    """);
+    private static final String DEFAULT_LEARNING_LANGUAGE_PROMPT = """
+            Use a conventional standalone dictionary marker from languageLearning when one applies.
+            Otherwise return the empty string for prefix.
             """;
 
     private final ChatGPTClient chatGPTClient;
@@ -139,7 +184,9 @@ public class WordCardService {
             request.setTemperature(null);
             request.setReasoningEffort("none");
             ObjectNode inputData = objectMapper.valueToTree(input);
-            String systemPrompt = SYSTEM_PROMPT;
+            String learningLanguage = input.languageLearning().strip().toLowerCase(Locale.ROOT);
+            String systemPrompt = SYSTEM_PROMPT
+                    + LEARNING_LANGUAGE_PROMPTS.getOrDefault(learningLanguage, DEFAULT_LEARNING_LANGUAGE_PROMPT);
             if (translation != null) {
                 inputData.put("translate", translation);
                 systemPrompt += "Use translate verbatim as translation.text and use it to identify the sense. "
