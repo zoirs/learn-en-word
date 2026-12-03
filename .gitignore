@@ -6,6 +6,7 @@ logs/
 !**/src/test/**/target/
 src/main/resources/service-account.json
 src/main/resources/application.properties
+/src/test/resources/application-test.properties
 
 ### STS ###
 .apt_generated
